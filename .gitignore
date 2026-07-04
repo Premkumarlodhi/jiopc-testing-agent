@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+env/
+.env
+
+# Playwright browser binaries (installed via: playwright install chromium)
+chrome-headless-shell-linux64/
+chrome-headless-shell-linux64.zip
+ms-playwright/
+
+# Build workspace (the .deb itself goes as a GitHub release, not in the repo)
+build_deb/
+dist/
+*.deb
+
+# Live logs stay local — only samples/ gets committed
+run_history.json

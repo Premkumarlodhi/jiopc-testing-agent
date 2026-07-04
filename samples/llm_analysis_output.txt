@@ -1,0 +1,8 @@
+## Executive Summary
+The JioPC Automated Testing Agent executed a total of 26 tests on the OS Image patch, resulting in 25 passes and 1 failure according to the machine-readable summary. A detailed review of the individual records reveals 1 confirmed FAIL and 2 BLOCKED anomalies, all localized within Part A (web apps), with zero DEGRADED, MISPLACED, or MISSING anomalies in Part B or Part C. The single failure on JioCinema indicates a UI rendering or element locator issue, while the two blocked results on JioSaavn and Chess.com are due to external anti-bot/IP blocking rather than OS-level defects. Because the core OS image and native components are fully stable and the web anomalies are either external or non-blocking, the patch is safe to promote subject to manual verification of the blocked web apps.
+
+## Anomalies & Failures
+
+### Part A
+* **JioSaavn** (BLOCKED) — The test agent was blocked by a server-level 403 error → Inconclusive test result where automated verification was prevented, though the web app itself may be functional. Likely cause: The target server detected the automated testing agent's IP as a bot and blocked access within 199 ms.
+* **JioCinema** (FAIL) — The page loaded but was

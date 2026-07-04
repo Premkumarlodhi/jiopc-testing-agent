@@ -1,0 +1,48 @@
+name: JioPC Agent — Lint & Config Validation
+
+on: [push, pull_request]
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install lint tools
+        run: pip install pyflakes pyyaml
+
+      - name: Syntax check — Python source files
+        run: |
+          python -m pyflakes jiopc_agent.py
+          python -m pyflakes analyse.py
+          python -m pyflakes offline_summary.py
+          python -m pyflakes src/monitor/website.py
+          python -m pyflakes src/monitor/health.py
+          python -m pyflakes src/monitor/presence.py
+
+      - name: Validate YAML config parses cleanly
+        run: |
+          python -c "
+          import yaml, sys
+          with open('jiopc-agent.yaml') as f:
+              config = yaml.safe_load(f)
+          required = ['agent', 'part_a_web_apps', 'part_b_health', 'part_c_presence']
+          missing = [k for k in required if k not in config]
+          if missing:
+              print(f'ERROR: Missing required YAML keys: {missing}', file=sys.stderr)
+              sys.exit(1)
+          print(f'YAML valid — {len(config[\"part_a_web_apps\"])} Part A, '
+                f'{len(config[\"part_b_health\"])} Part B, '
+                f'{len(config[\"part_c_presence\"])} Part C test cases found.')
+          "
+
+      - name: Verify all Python modules import cleanly
+        run: |
+          python -c "import jiopc_agent"
+          python -c "from src.monitor.website import WebsiteChecker"
+          python -c "from src.monitor.health import HealthChecker"
+          python -c "from src.monitor.presence import PresenceChecker"

@@ -1,0 +1,128 @@
+# jiopc-agent.yaml
+agent:
+  log_dir: ~/.local/share/jiopc/agent/
+  llm_prompt_file: prompts/analyse_log.txt
+  execution_order: ["A", "B", "C"]
+  part_b_cooldown_s: 3
+
+part_a_web_apps:
+  - name: "JioSaavn"
+    url: "https://www.jiosaavn.com"
+    load_time_max_ms: 8000
+    expected_bot_detection: false
+    elements:
+      - "nav"
+
+  - name: "JioCinema"
+    url: "https://www.jiocinema.com"
+    load_time_max_ms: 8000
+    expected_bot_detection: false
+    elements:
+      - "header, nav, [role='navigation']"   # matches whichever the SPA actually uses
+
+  - name: "Wikipedia"
+    url: "https://www.wikipedia.org"
+    load_time_max_ms: 4000
+    expected_bot_detection: false
+    elements:
+      - "#searchInput"
+      - ".central-textlogo"
+  - name: "Chess.com"
+    url: "https://www.chess.com"
+    load_time_max_ms: 8000
+    expected_bot_detection: false
+    elements:
+      - ".site-header-component" 
+
+part_b_health:
+  - name: "LibreOffice Writer"
+    desktop_file: "/usr/share/applications/libreoffice-writer.desktop"
+    process_name: "soffice.bin"
+    launch_timeout_s: 15
+
+  - name: "LibreOffice Calc"
+    desktop_file: "/usr/share/applications/libreoffice-calc.desktop"
+    process_name: "soffice.bin"
+    launch_timeout_s: 15
+    
+  - name: "LibreOffice Impress"
+    desktop_file: "/usr/share/applications/libreoffice-impress.desktop"
+    process_name: "soffice.bin"
+    launch_timeout_s: 15
+
+  - name: "Geany"                   # replaces mpv — mpv exits instantly without a file arg
+    desktop_file: "/usr/share/applications/geany.desktop"
+    process_name: "geany"
+    launch_timeout_s: 10
+
+  - name: "Thunar File Manager"
+    desktop_file: "/usr/share/applications/thunar.desktop"
+    process_name: "thunar"
+    launch_timeout_s: 10
+
+  - name: "FeatherPad"
+    desktop_file: "/usr/share/applications/featherpad.desktop"
+    process_name: "featherpad"
+    launch_timeout_s: 10
+
+  - name: "QTerminal"
+    desktop_file: "/usr/share/applications/qterminal.desktop"
+    process_name: "qterminal"
+    launch_timeout_s: 10
+
+  - name: "Galculator"
+    desktop_file: "/usr/share/applications/galculator.desktop"
+    process_name: "galculator"
+    launch_timeout_s: 10
+
+part_c_presence:
+  # Productivity (9 apps)
+  - name: "LibreOffice Writer"
+    desktop_folder: "Productivity"
+    start_menu_category: "Office"
+  - name: "LibreOffice Calc"
+    desktop_folder: "Productivity"
+    start_menu_category: "Office"
+  - name: "LibreOffice Impress"
+    desktop_folder: "Productivity"
+    start_menu_category: "Office"
+  - name: "FeatherPad"
+    desktop_folder: "Productivity"
+    start_menu_category: "Utility"
+  - name: "Galculator"
+    desktop_folder: "Productivity"
+    start_menu_category: "Utility"
+  - name: "Thunar File Manager"
+    desktop_folder: "Productivity"
+    start_menu_category: "System"
+  - name: "QTerminal"
+    desktop_folder: "Productivity"
+    start_menu_category: "System"
+  - name: "LXQt Configuration"
+    desktop_folder: "Productivity"
+    start_menu_category: "Settings"
+  - name: "mpv Media Player"
+    desktop_folder: "Productivity"
+    start_menu_category: "AudioVideo"
+
+  # Education (3 apps)
+  - name: "LibreOffice Math"
+    desktop_folder: "Education"
+    start_menu_category: "Office"    # Math's actual category is Office, not Education
+  - name: "Geany"
+    desktop_folder: "Education"
+    start_menu_category: "Development"
+  - name: "Wikipedia"
+    desktop_folder: "Education"
+    start_menu_category: "Education"
+
+  # Games (3 apps)
+  - name: "Chess.com"
+    desktop_folder: "Games"
+    start_menu_category: "Game"
+  - name: "JioSaavn"
+    desktop_folder: "Games"
+    start_menu_category: "AudioVideo"
+  - name: "JioCinema"
+    desktop_folder: "Games"
+    start_menu_category: "AudioVideo"
