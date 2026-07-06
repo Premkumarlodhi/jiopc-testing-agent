@@ -14,9 +14,11 @@ A command-line validation framework for JioPC OS Image patches. The agent verifi
 4. [Running the Agent](#4-running-the-agent)
 5. [Configuring the LLM Analysis Layer](#5-configuring-the-llm-analysis-layer)
 6. [Understanding the Log](#6-understanding-the-log)
-7. [Project Structure](#7-project-structure)
-8. [Performance Targets](#8-performance-targets)
-9. [Constraints](#9-constraints)
+7. [Trend Analysis](#7-trend-analysis)
+8. [CI / CD Integration](#8-ci--cd-integration)
+9. [Project Structure](#9-project-structure)
+10. [Performance Targets](#10-performance-targets)
+11. [Constraints](#11-constraints)
 
 ---
 
@@ -34,28 +36,6 @@ A command-line validation framework for JioPC OS Image patches. The agent verifi
 
 ## 2. Installation
 
-### From the .deb package (recommended for evaluators)
-
-```bash
-sudo dpkg -i jiopc-testing-agent_1.0_amd64.deb
-```
-
-The package installs all Python dependencies and downloads the Playwright Chromium browser during post-install. No further setup is required.
-
-After installation, the agent can be run from any directory:
-
-```bash
-jiopc-agent --config /path/to/jiopc-agent.yaml
-```
-
-Or by calling Python directly:
-
-```bash
-python /opt/jiopc-testing-agent/jiopc_agent.py --config jiopc-agent.yaml
-```
-
-### From source (for development and testing)
-
 ```bash
 # 1. Clone or extract the source
 cd jiopc-testing-agent
@@ -71,15 +51,23 @@ pip install -r requirements.txt
 playwright install chromium
 ```
 
-### requirements.txt
+### Python dependencies (`requirements.txt`)
 
 ```
-playwright>=1.40.0
-psutil>=5.9.0
-pyxdg>=0.28
-pyyaml>=6.0
-requests>=2.31.0
-python-dotenv>=1.0.0
+certifi==2026.6.17
+charset-normalizer==3.4.7
+greenlet==3.5.3
+idna==3.18
+playwright==1.61.0
+psutil==7.2.2
+pyee==13.0.1
+python-dotenv==1.2.2
+pyxdg==0.28
+PyYAML==6.0.3
+requests==2.34.2
+typing_extensions==4.16.0
+urllib3==2.7.0
+xdg==6.0.0
 ```
 
 ---
@@ -137,7 +125,7 @@ This is equivalent to running the agent and then running `analyse.py` against th
 
 ```bash
 python analyse.py \
-  --log ~/.local/share/jiopc/agent/test_run_2026-07-02T15-38-10.log \
+  --log ~/.local/share/jiopc/agent/test_run_2026-07-04T12-59-33.log \
   --config jiopc-agent.yaml
 ```
 
@@ -145,10 +133,10 @@ python analyse.py \
 
 ```bash
 python offline_summary.py \
-  --log ~/.local/share/jiopc/agent/test_run_2026-07-02T15-38-10.log
+  --log ~/.local/share/jiopc/agent/test_run_2026-07-04T12-59-33.log
 ```
 
-This produces a colour-coded terminal report (pass rate, average latency, anomaly list) without making any external API calls.
+This produces a colour-coded terminal report (pass rate, average latency, anomaly list, and regression check against the previous run) without making any external API calls.
 
 ### CLI reference
 
@@ -231,7 +219,7 @@ The LLM is instructed to return a four-section Markdown report:
 
 ### Offline fallback
 
-If no API key is available, run `offline_summary.py` instead. It produces a colour-coded terminal report covering pass rate, average latency, and a detailed anomaly list — without a PROMOTE / HOLD recommendation.
+If no API key is available, run `offline_summary.py` instead. It produces a colour-coded terminal report covering pass rate, average latency, anomaly list, and a regression check against the previous run — without a PROMOTE / HOLD recommendation.
 
 ---
 
@@ -242,7 +230,7 @@ If no API key is available, run `offline_summary.py` instead. It produces a colo
 Logs are written to `~/.local/share/jiopc/agent/` and are never written anywhere outside user space. Each run produces one file named `test_run_<timestamp>.log`, for example:
 
 ```
-~/.local/share/jiopc/agent/test_run_2026-07-02T15-38-10.log
+~/.local/share/jiopc/agent/test_run_2026-07-04T12-59-33.log
 ```
 
 Log files persist across session restarts.
@@ -255,7 +243,7 @@ The log is newline-delimited JSON (JSONL). Each line is one independently parsea
 
 ```json
 {
-  "timestamp": "2026-07-02T15:38:19.047574",
+  "timestamp": "2026-07-04T12:59:41.047574",
   "component": "PART_A",
   "test_name": "Wikipedia",
   "result": "PASS",
@@ -314,7 +302,7 @@ The final line of every log is a summary block:
 ```json
 {
   "summary": true,
-  "timestamp": "2026-07-02T15:39:36.846324",
+  "timestamp": "2026-07-04T12:59:33.846324",
   "metrics": {
     "total": 25,
     "pass": 24,
@@ -345,14 +333,54 @@ tail -1 ~/.local/share/jiopc/agent/test_run_*.log | python3 -m json.tool
 
 ---
 
-## 7. Project Structure
+## 7. Trend Analysis
+
+After every run, the agent automatically appends the run's summary metrics to `~/.local/share/jiopc/agent/run_history.json`. A rolling window of the last 20 runs is kept; older entries are discarded automatically. This file is local-only and is not committed to source control.
+
+`offline_summary.py` reads `run_history.json` to perform a regression check: it compares the current run's per-component failure counts against the previous run and flags any part where failures increased.
+
+```bash
+python offline_summary.py --log ~/.local/share/jiopc/agent/test_run_2026-07-04T12-59-33.log
+```
+
+**Example regression output:**
+
+```
+[TREND ANALYSIS]
+⚠  PART_A: failures increased 0 → 1 vs 2026-07-03T14:57:09
+```
+
+**Example clean output:**
+
+```
+[TREND ANALYSIS]
+✔ No regressions vs 2026-07-03T14:57:09.
+```
+
+If `run_history.json` does not yet exist (first run), or contains only one entry (nothing to compare against), the trend section prints an informational message and skips the check gracefully.
+
+---
+
+## 8. CI / CD Integration
+
+A GitHub Actions workflow (`.github/workflows/ci.yml`) runs on every push and pull request. It does not execute the full agent (which requires a desktop session), but it validates that the codebase is always in a shippable state:
+
+1. **Python syntax check** — all six source files are checked with `pyflakes`
+2. **YAML validation** — `jiopc-agent.yaml` is parsed and verified to contain all four required top-level keys (`agent`, `part_a_web_apps`, `part_b_health`, `part_c_presence`)
+3. **Import smoke test** — all four public modules (`jiopc_agent`, `website`, `health`, `presence`) are imported to catch missing dependencies or broken `__init__` paths
+
+The workflow runs on `ubuntu-latest` with Python 3.11 and only requires `pyflakes` and `pyyaml` — no Playwright or desktop environment needed.
+
+---
+
+## 9. Project Structure
 
 ```
 jiopc-testing-agent/
 │
 ├── jiopc_agent.py          # Entry point — runner core and orchestration
 ├── analyse.py              # LLM analysis layer (post-run, optional)
-├── offline_summary.py      # Offline terminal report (no API key needed)
+├── offline_summary.py      # Offline terminal report + trend analysis (no API key needed)
 ├── jiopc-agent.yaml        # Test case definitions and agent configuration
 │
 ├── src/
@@ -366,14 +394,23 @@ jiopc-testing-agent/
 │                           # is replaced at runtime with compressed telemetry)
 │
 ├── samples/
-│   ├── test_run_2026-07-02T15-38-10.log   # Sample log from a real VM run
+│   ├── test_run_2026-07-03T14-57-09.log   # Sample log from a real VM run
+│   ├── test_run_2026-07-04T12-59-33.log   # Second sample log (regression comparison)
 │   └── llm_analysis_output.txt            # Corresponding LLM analysis output
+│
+├── .github/
+│   └── workflows/
+│       └── ci.yml          # GitHub Actions: lint, YAML validation, import smoke test
 │
 ├── design.md               # Architecture, YAML schema, technology choices
 ├── benchmark_report.md     # CPU, RAM, timing, and overhead measurements
 ├── README.md               # This file
-└── requirements.txt        # Python dependencies
+└── requirements.txt        # Pinned Python dependencies
 ```
+
+> **Runtime-generated, not committed:**
+> `~/.local/share/jiopc/agent/test_run_<timestamp>.log` — structured JSONL test output  
+> `~/.local/share/jiopc/agent/run_history.json` — rolling 20-run summary history for trend analysis
 
 ### Key configuration file: `jiopc-agent.yaml`
 
@@ -388,7 +425,7 @@ The YAML file drives the entire agent. No test case names, URLs, file paths, or 
 
 ---
 
-## 8. Performance Targets
+## 10. Performance Targets
 
 The following targets are defined by the challenge. Measured figures are from a real run on the standard hardware profile (Ubuntu 24.04 + LxQt, 4 vCPU @ 2.45 GHz, 8 GB RAM).
 
@@ -404,7 +441,7 @@ The agent's RAM figure reflects the Python orchestrator process only (VmRSS via 
 
 ---
 
-## 9. Constraints
+## 11. Constraints
 
 These constraints apply at runtime and are enforced by design:
 
